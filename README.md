@@ -121,7 +121,7 @@ Scores are integers `0-10`.
 
 `scripts/build.mjs` compiles the corpus into one small JSON file per technology
 per language and the [`Publish`](.github/workflows/publish.yml) workflow syncs
-them to a public Hetzner Object Storage bucket on merge to `main`:
+them to the public Cloudflare R2 bucket `guard-technologies` on merge to `main`:
 
 ```
 dist/
@@ -134,8 +134,8 @@ The guard.ch `/replay` page builds the URL from a detected technology name and
 fetches the record in the active locale at render time:
 
 ```
-<endpoint>/<bucket>/<lang>/<techSlug(name)>.json
-e.g. https://hel1.your-objectstorage.com/guard-technologies/de/cloudflare.json
+https://technologies.guard.ch/<lang>/<techSlug(name)>.json
+e.g. https://technologies.guard.ch/de/cloudflare.json
 ```
 
 `techSlug()` (in `scripts/slug.mjs`) is the single source of truth for that
@@ -148,8 +148,9 @@ localised without re-capturing sessions.
 
 Run it locally with `node scripts/build.mjs` (Node >= 18, no dependencies); the
 workflow needs the `GUARD_TECH_S3_ACCESS_KEY` / `GUARD_TECH_S3_SECRET_KEY`
-secrets (endpoint / bucket / region default to Hetzner `hel1` /
-`guard-technologies`).
+secrets, an R2 API token scoped to the bucket. The bucket's custom domain
+`technologies.guard.ch` serves it publicly; its CORS rule (GET and HEAD from any
+origin) is set on the bucket in Cloudflare, not by the workflow.
 
 ## Localisation
 

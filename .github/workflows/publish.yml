@@ -1,20 +1,16 @@
 name: Publish
 
 # Compiles the corpus into per-technology JSON (en/<slug>.json, de/<slug>.json,
-# index.json) and syncs it to the public Hetzner Object Storage bucket the
-# guard.ch /replay page fetches from. Runs after the Validate workflow's checks
-# pass on a push to main.
+# index.json) and syncs it to the public Cloudflare R2 bucket the guard.ch
+# /replay page fetches from. Runs after the Validate workflow's checks pass on a
+# push to main.
 #
-# Required repo secrets:
-#   GUARD_TECH_S3_ACCESS_KEY   - Hetzner Object Storage access key
-#   GUARD_TECH_S3_SECRET_KEY   - Hetzner Object Storage secret key
-# Optional repo variables (sensible defaults below):
-#   GUARD_TECH_S3_ENDPOINT     - default https://hel1.your-objectstorage.com
-#   GUARD_TECH_S3_BUCKET       - default guard-technologies
-#   GUARD_TECH_S3_REGION       - default hel1
+# Required repo secrets (an R2 API token scoped to the bucket):
+#   GUARD_TECH_S3_ACCESS_KEY   - the token's access key id
+#   GUARD_TECH_S3_SECRET_KEY   - the token's secret access key
 #
 # Public URL pattern (what the frontend builds from a technology name):
-#   <endpoint>/<bucket>/<lang>/<techSlug(name)>.json
+#   https://technologies.guard.ch/<lang>/<techSlug(name)>.json
 
 on:
   push:
@@ -46,9 +42,10 @@ jobs:
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.GUARD_TECH_S3_ACCESS_KEY }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.GUARD_TECH_S3_SECRET_KEY }}
-      AWS_REGION: ${{ vars.GUARD_TECH_S3_REGION || 'hel1' }}
-      S3_ENDPOINT: ${{ vars.GUARD_TECH_S3_ENDPOINT || 'https://hel1.your-objectstorage.com' }}
-      S3_BUCKET: ${{ vars.GUARD_TECH_S3_BUCKET || 'guard-technologies' }}
+      AWS_REGION: auto
+      S3_ENDPOINT: https://13ef4cffbb7471ee509327c86d39a00d.r2.cloudflarestorage.com
+      S3_BUCKET: guard-technologies
+      PUBLIC_BASE: https://technologies.guard.ch
 
     steps:
       - name: Checkout
@@ -62,19 +59,10 @@ jobs:
       - name: Build dist/
         run: node scripts/build.mjs
 
-      - name: Apply bucket CORS (idempotent)
-        continue-on-error: true
-        run: |
-          aws s3api put-bucket-cors \
-            --endpoint-url "$S3_ENDPOINT" \
-            --bucket "$S3_BUCKET" \
-            --cors-configuration "file://scripts/bucket-cors.json"
-
       - name: Sync to bucket
         run: |
           aws s3 sync dist/ "s3://$S3_BUCKET/" \
             --endpoint-url "$S3_ENDPOINT" \
-            --acl public-read \
             --content-type application/json \
             --cache-control "public, max-age=86400" \
             --delete \
@@ -85,7 +73,7 @@ jobs:
           {
             echo "### guard-technologies published"
             echo ""
-            echo "- bucket: \`$S3_BUCKET\` @ \`$S3_ENDPOINT\`"
+            echo "- bucket: \`$S3_BUCKET\` (R2), served at \`$PUBLIC_BASE\`"
             echo "- technologies: $(node -e 'console.log(require("./dist/index.json").count)')"
-            echo "- example: \`$S3_ENDPOINT/$S3_BUCKET/en/cloudflare.json\`"
+            echo "- example: \`$PUBLIC_BASE/en/cloudflare.json\`"
           } >> "$GITHUB_STEP_SUMMARY"

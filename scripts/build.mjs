@@ -5,7 +5,7 @@
  *   node scripts/build.mjs            # writes ./dist
  *   node scripts/build.mjs --out X    # writes ./X
  *
- * Output layout (mirrors what gets synced to the public Hetzner bucket):
+ * Output layout (mirrors what gets synced to the public R2 bucket):
  *
  *   dist/
  *     en/<slug>.json      one English enrichment record per technology
